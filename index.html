@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TicketWorld | Simulation</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-blue: #001F3F;
+            --step-active: #FFD700;
+            --step-inactive: #4B5563;
+            --btn-green: #4CAF50;
+            --bg-gray: #F3F4F6;
+            --text-dark: #1F2937;
+            --white: #ffffff;
+            --tier-a: #FF1F1F; /* Red */
+            --tier-b: #8A4FFF; /* Purple */
+            --tier-c: #4CAF50; /* Green */
+            --tier-d: #FF8C42; /* Orange */
+            --tier-e: #007BFF; /* Blue */
+            --map-gray: #E0E0E0;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-gray);
+            color: var(--text-dark);
+            overflow-x: hidden;
+            min-height: 100vh;
+        }
+
+        /* Watermark */
+        .watermark {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            text-align: right;
+            opacity: 0.5;
+            pointer-events: none;
+            color: #888;
+            font-size: 14px;
+            z-index: 9999;
+        }
+
+        /* Header */
+        header {
+            background-color: var(--primary-blue);
+            padding: 15px 40px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: var(--white);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+
+        .logo {
+            font-weight: 800;
+            font-size: 20px;
+            letter-spacing: -0.5px;
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .clock {
+            background: #FFC107;
+            color: #000;
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-weight: 700;
+            font-size: 14px;
+        }
+
+        .steps {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .step-node {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            border: 2px solid var(--white);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .step-node.active {
+            background-color: var(--white);
+            color: var(--primary-blue);
+        }
+
+        .step-connector {
+            width: 15px;
+            height: 2px;
+            background-color: var(--white);
+        }
+
+        /* Page Layout */
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+            display: grid;
+            grid-template-columns: 1fr 400px;
+            gap: 20px;
+        }
+
+        .main-panel {
+            background: var(--white);
+            border-radius: 4px;
+            padding: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+
+        .side-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        /* Config Page */
+        #step-0 {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            max-width: 600px;
+            margin: 50px auto;
+            background: white;
+            padding: 40px;
+            border-radius: 8px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .form-group label {
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .form-group input, .form-group select {
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+
+        .btn-start {
+            background-color: var(--primary-blue);
+            color: white;
+            padding: 15px;
+            border: none;
+            border-radius: 4px;
+            font-weight: 700;
+            cursor: pointer;
+            margin-top: 20px;
+        }
+
+        /* Queue Page */
+        #queue-page {
+            text-align: center;
+            padding: 100px 20px;
+        }
+
+        .progress-container {
+            width: 100%;
+            max-width: 500px;
+            height: 10px;
+            background: #ddd;
+            border-radius: 5px;
+            margin: 20px auto;
+            overflow: hidden;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: var(--primary-blue);
+            width: 0%;
+            transition: width 0.1s linear;
+        }
+
+        /* Step 1 Map */
+        .map-container {
+            width: 100%;
+            height: 500px;
+            position: relative;
+        }
+
+        .venue-svg {
+            width: 100%;
+            height: 100%;
+        }
+
+        .venue-section {
+            cursor: pointer;
+            stroke: #fff;
+            stroke-width: 2;
+            transition: opacity 0.2s;
+        }
+
+        .venue-section:hover {
+            opacity: 0.8;
+        }
+
+        .venue-section.selected {
+            stroke: #000;
+            stroke-width: 3;
+        }
+
+        /* Tier List */
+        .tier-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .tier-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px;
+            border: 1px solid #eee;
+            border-radius: 4px;
+        }
+
+        .tier-info {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .tier-color-box {
+            width: 20px;
+            height: 20px;
+            border-radius: 2px;
+        }
+
+        .tier-name {
+            font-weight: 600;
+        }
+
+        .tier-price {
+            font-size: 12px;
+            color: #666;
+        }
+
+        .btn-select {
+            background-color: var(--btn-green);
+            color: white;
+            padding: 8px 20px;
+            border: none;
+            border-radius: 4px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .btn-select.sold-out {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+
+        /* Banner */
+        .event-banner {
+            width: 100%;
+            border-radius: 4px;
+            margin-bottom: 10px;
+        }
+
+        /* Order Summary */
+        .order-summary {
+            background: white;
+            padding: 20px;
+            border-radius: 4px;
+            border: 1px solid #eee;
+        }
+
+        .summary-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+
+        .summary-total {
+            border-top: 2px solid #eee;
+            padding-top: 10px;
+            font-weight: 700;
+            font-size: 18px;
+        }
+
+        /* Form Styling (Step 3/4) */
+        .form-card {
+            border: 1px solid #eee;
+            border-radius: 4px;
+            margin-bottom: 20px;
+            padding: 20px;
+        }
+
+        .form-card-title {
+            font-weight: 700;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        /* Footer */
+        .footer-bar {
+            text-align: center;
+            padding: 20px;
+            font-size: 12px;
+            color: #666;
+            margin-top: 50px;
+        }
+
+        /* Loading Overlay */
+        #loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(255,255,255,0.8);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid var(--primary-blue);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Hidden Utility */
+        .hidden { display: none !important; }
+
+        /* Step 4 Specific */
+        .payment-method-box {
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            padding: 15px;
+            margin-bottom: 10px;
+            cursor: pointer;
+        }
+
+        .payment-method-box.active {
+            border-color: var(--primary-blue);
+            background-color: #f0f7ff;
+        }
+
+        .time-remaining {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            background: white;
+            padding: 10px;
+            text-align: center;
+            font-weight: 700;
+            border-top: 1px solid #ddd;
+        }
+    </style>
+</head>
+<body>
+
+    <header id="main-header" class="hidden">
+        <div class="logo" id="header-logo">TICKETWORLD</div>
+        <div class="header-right">
+            <div class="clock" id="header-clock">11:34</div>
+            <div class="steps" id="step-indicator">
+                <div class="step-node active" data-step="1">1</div>
+                <div class="step-connector"></div>
+                <div class="step-node" data-step="2">2</div>
+                <div class="step-connector"></div>
+                <div class="step-node" data-step="3">3</div>
+                <div class="step-connector"></div>
+                <div class="step-node" data-step="4">4</div>
+                <div class="step-connector"></div>
+                <div class="step-node" data-step="5">5</div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Step 0: Config -->
+    <div id="step-0">
+        <h1 style="text-align: center; margin-bottom: 20px;">Simulation Config</h1>
+        <div class="form-group">
+            <label>WiFi Speed Simulation</label>
+            <select id="config-wifi">
+                <option value="fast">Fast (0.2s - 0.5s)</option>
+                <option value="normal" selected>Normal (1s - 2s)</option>
+                <option value="slow">Slow (3s - 5s)</option>
+                <option value="congested">Congested (5s - 15s + 10% Timeout)</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>Available Tickets Per Tier</label>
+            <div class="grid-2">
+                <input type="number" id="tickets-a" placeholder="Tier A" value="50">
+                <input type="number" id="tickets-b" placeholder="Tier B" value="100">
+                <input type="number" id="tickets-c" placeholder="Tier C" value="150">
+                <input type="number" id="tickets-d" placeholder="Tier D" value="200">
+                <input type="number" id="tickets-e" placeholder="Tier E" value="300">
+            </div>
+        </div>
+        <div class="form-group">
+            <label>Other People in Queue</label>
+            <input type="number" id="config-queue" value="5000">
+        </div>
+        <button class="btn-start" onclick="startSimulation()">Start Simulation</button>
+    </div>
+
+    <!-- Queue Page -->
+    <div id="queue-page" class="hidden">
+        <div class="logo" style="color: var(--primary-blue); font-size: 32px; margin-bottom: 40px;">TICKETWORLD</div>
+        <h2>Please wait, you are in the queue.</h2>
+        <p style="margin: 10px 0;">There are <span id="queue-pos">4,821</span> people ahead of you.</p>
+        <div class="progress-container">
+            <div class="progress-bar" id="queue-bar"></div>
+        </div>
+        <p id="queue-timer">Estimated wait time: 2 mins 45 secs</p>
+    </div>
+
+    <!-- Main Container for Steps 1-4 -->
+    <div id="simulation-container" class="container hidden">
+        <div class="main-panel" id="primary-content">
+            <!-- Content dynamic based on step -->
+        </div>
+
+        <div class="side-panel" id="side-content">
+            <!-- Sidebar dynamic based on step -->
+        </div>
+    </div>
+
+    <!-- Step 5: Success/Failure -->
+    <div id="step-5" class="hidden" style="text-align: center; padding: 100px 20px;">
+        <div id="success-view">
+            <h1 style="color: var(--btn-green); font-size: 48px;">SUCCESS!</h1>
+            <p style="margin: 20px 0;">Your order has been confirmed.</p>
+            <p>Confirmation Number: <strong id="conf-num">TW-882193-X</strong></p>
+            <button class="btn-start" onclick="location.reload()" style="max-width: 200px;">Restart</button>
+        </div>
+        <div id="failure-view" class="hidden">
+            <h1 style="color: #dc3545; font-size: 48px;">TIMEOUT ERROR</h1>
+            <p style="margin: 20px 0;">The server took too long to respond. Please try again.</p>
+            <button class="btn-start" onclick="location.reload()" style="max-width: 200px;">Back to Config</button>
+        </div>
+    </div>
+
+    <div id="loading-overlay">
+        <div class="spinner"></div>
+    </div>
+
+    <div class="watermark">
+        Activate Windows<br>
+        Go to Settings to activate Windows.
+    </div>
+
+    <div id="time-limit-footer" class="time-remaining hidden">
+        Time Remaining: <span id="session-timer">11 mins 55 secs</span>
+    </div>
+
+    <footer class="footer-bar">
+        &copy; 2026 TicketWorld. All rights reserved. Version 5.22.B250.00
+    </footer>
+
+    <script>
+        // State
+        let state = {
+            config: {},
+            currentStep: 0,
+            tickets: {
+                A: { name: 'Tier A', price: 17124, available: 50, color: 'var(--tier-a)' },
+                B: { name: 'Tier B', price: 8564, available: 100, color: 'var(--tier-b)' },
+                C: { name: 'Tier C', price: 5844, available: 150, color: 'var(--tier-c)' },
+                D: { name: 'Tier D', price: 4116, available: 200, color: 'var(--tier-d)' },
+                E: { name: 'Tier E', price: 2574, available: 300, color: 'var(--tier-e)' }
+            },
+            basket: [],
+            sessionTime: 720, // 12 mins
+            timerInterval: null
+        };
+
+        function startSimulation() {
+            state.config = {
+                wifi: document.getElementById('config-wifi').value,
+                queue: parseInt(document.getElementById('config-queue').value)
+            };
+            state.tickets.A.available = parseInt(document.getElementById('tickets-a').value);
+            state.tickets.B.available = parseInt(document.getElementById('tickets-b').value);
+            state.tickets.C.available = parseInt(document.getElementById('tickets-c').value);
+            state.tickets.D.available = parseInt(document.getElementById('tickets-d').value);
+            state.tickets.E.available = parseInt(document.getElementById('tickets-e').value);
+
+            document.getElementById('step-0').classList.add('hidden');
+            
+            if (state.config.queue > 0) {
+                showQueue();
+            } else {
+                transitionToStep(1);
+            }
+        }
+
+        function showQueue() {
+            document.getElementById('queue-page').classList.remove('hidden');
+            let pos = state.config.queue;
+            const bar = document.getElementById('queue-bar');
+            const posSpan = document.getElementById('queue-pos');
+            
+            let totalTime = 5000; // 5s base
+            if (state.config.wifi === 'slow') totalTime = 10000;
+            if (state.config.wifi === 'congested') totalTime = 20000;
+            if (state.config.wifi === 'fast') totalTime = 2000;
+
+            let startTime = Date.now();
+            let interval = setInterval(() => {
+                let elapsed = Date.now() - startTime;
+                let pct = (elapsed / totalTime) * 100;
+                bar.style.width = pct + '%';
+                
+                let currentPos = Math.max(0, Math.floor(pos * (1 - (elapsed / totalTime))));
+                posSpan.innerText = currentPos.toLocaleString();
+
+                if (elapsed >= totalTime) {
+                    clearInterval(interval);
+                    transitionToStep(1);
+                }
+            }, 50);
+        }
+
+        async function transitionToStep(step) {
+            showLoading();
+            
+            // WiFi Delay
+            let delay = 0;
+            if (state.config.wifi === 'fast') delay = Math.random() * 300 + 200;
+            else if (state.config.wifi === 'normal') delay = Math.random() * 1000 + 1000;
+            else if (state.config.wifi === 'slow') delay = Math.random() * 2000 + 3000;
+            else if (state.config.wifi === 'congested') {
+                delay = Math.random() * 10000 + 5000;
+                if (Math.random() < 0.1) {
+                    hideLoading();
+                    showFailure();
+                    return;
+                }
+            }
+
+            await new Promise(r => setTimeout(r, delay));
+            hideLoading();
+
+            state.currentStep = step;
+            updateUI();
+        }
+
+        function showLoading() { document.getElementById('loading-overlay').style.display = 'flex'; }
+        function hideLoading() { document.getElementById('loading-overlay').style.display = 'none'; }
+        function showFailure() {
+            document.querySelectorAll('body > div').forEach(d => d.classList.add('hidden'));
+            document.getElementById('step-5').classList.remove('hidden');
+            document.getElementById('success-view').classList.add('hidden');
+            document.getElementById('failure-view').classList.remove('hidden');
+        }
+
+        function updateUI() {
+            document.getElementById('queue-page').classList.add('hidden');
+            document.getElementById('simulation-container').classList.remove('hidden');
+            document.getElementById('main-header').classList.remove('hidden');
+            document.getElementById('time-limit-footer').classList.remove('hidden');
+
+            // Update Step Nodes
+            document.querySelectorAll('.step-node').forEach(node => {
+                let s = parseInt(node.dataset.step);
+                node.classList.remove('active');
+                if (s === state.currentStep) node.classList.add('active');
+            });
+
+            // Start Timer if not started
+            if (!state.timerInterval) {
+                state.timerInterval = setInterval(() => {
+                    state.sessionTime--;
+                    let m = Math.floor(state.sessionTime / 60);
+                    let s = state.sessionTime % 60;
+                    document.getElementById('session-timer').innerText = `${m} mins ${s.toString().padStart(2, '0')} secs`;
+                    if (state.sessionTime <= 0) {
+                        clearInterval(state.timerInterval);
+                        alert("Session Timed Out");
+                        location.reload();
+                    }
+                    // Update header clock
+                    let now = new Date();
+                    document.getElementById('header-clock').innerText = now.getHours().toString().padStart(2, '0') + ":" + now.getMinutes().toString().padStart(2, '0');
+                }, 1000);
+            }
+
+            renderStepContent();
+        }
+
+        function renderStepContent() {
+            const primary = document.getElementById('primary-content');
+            const side = document.getElementById('side-content');
+            
+            // Change header logo for step 4
+            document.getElementById('header-logo').innerText = (state.currentStep === 4) ? "TICKETEK" : "TICKETWORLD";
+
+            if (state.currentStep === 1) {
+                primary.innerHTML = `
+                    <div style="background: #f8f9fa; padding: 10px; border-radius: 4px; margin-bottom: 15px; font-size: 13px; border-left: 4px solid var(--primary-blue);">
+                        ℹ️ Click the map for pricing and/or view from section (if available)
+                    </div>
+                    <div class="map-container">
+                        <svg viewBox="0 0 800 600" class="venue-svg">
+                            <!-- Balcony -->
+                            <path class="venue-section" d="M200,150 L300,130 L500,130 L600,150 L580,250 L220,250 Z" fill="#E0E0E0" onclick="selectTier('E')"/>
+                            <path class="venue-section" d="M150,260 L240,260 L240,300 L160,330 Z" fill="var(--tier-d)" onclick="selectTier('D')"/>
+                            <path class="venue-section" d="M560,260 L650,260 L640,330 L560,300 Z" fill="var(--tier-d)" onclick="selectTier('D')"/>
+                            <!-- Prem Gold -->
+                            <path class="venue-section" d="M250,260 L550,260 L550,300 L250,300 Z" fill="var(--tier-b)" onclick="selectTier('B')"/>
+                            <!-- Orch Center -->
+                            <path class="venue-section" d="M260,320 L540,320 L530,480 L270,480 Z" fill="var(--tier-b)" onclick="selectTier('B')"/>
+                            <path class="venue-section" d="M280,490 L520,490 L510,550 L290,550 Z" fill="var(--tier-a)" onclick="selectTier('A')"/>
+                            <!-- Orch Sides -->
+                            <path class="venue-section" d="M160,340 L250,320 L260,480 L170,550 Z" fill="var(--tier-c)" onclick="selectTier('C')"/>
+                            <path class="venue-section" d="M550,320 L640,340 L630,550 L540,480 Z" fill="var(--tier-c)" onclick="selectTier('C')"/>
+                            <!-- Stage -->
+                            <rect x="300" y="560" width="200" height="20" fill="#666" />
+                            <text x="375" y="575" fill="white" font-size="12" font-weight="bold">STAGE</text>
+                        </svg>
+                    </div>
+                `;
+                side.innerHTML = `
+                    <img src="banner.png" class="event-banner" onerror="this.src='https://via.placeholder.com/400x150?text=Attack+on+Titan'">
+                    <div style="font-weight: 700; font-size: 18px;">Attack on Titan: Symphony from Paradis</div>
+                    <p style="font-size: 12px; color: #666; margin-bottom: 10px;">Sun 29 Aug 2027 3:00PM<br>The Theatre at Solaire, Parañaque City</p>
+                    <div class="tier-list">
+                        ${Object.keys(state.tickets).map(key => {
+                            const t = state.tickets[key];
+                            return `
+                                <div class="tier-item">
+                                    <div class="tier-info">
+                                        <div class="tier-color-box" style="background: ${t.color}"></div>
+                                        <div>
+                                            <div class="tier-name">${t.name}</div>
+                                            <div class="tier-price">₱${t.price.toLocaleString('.00')}</div>
+                                        </div>
+                                    </div>
+                                    <button class="btn-select ${t.available <= 0 ? 'sold-out' : ''}" 
+                                            onclick="addToBasket('${key}')" 
+                                            ${t.available <= 0 ? 'disabled' : ''}>
+                                        ${t.available <= 0 ? 'Sold Out' : 'Select'}
+                                    </button>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                `;
+            } else if (state.currentStep === 2) {
+                const subtotal = state.basket.reduce((sum, item) => sum + item.price, 0);
+                const bookingFee = 550 * state.basket.length;
+                const total = subtotal + bookingFee;
+                
+                primary.innerHTML = `
+                    <h2>Selected Tickets</h2>
+                    <div class="map-container" style="height: 300px; opacity: 0.3;">
+                        <svg viewBox="0 0 800 600" class="venue-svg">
+                             <path d="M260,320 L540,320 L530,480 L270,480 Z" fill="var(--primary-blue)" opacity="1"/>
+                        </svg>
+                    </div>
+                `;
+                side.innerHTML = `
+                    <div class="order-summary">
+                        <h3>Your Tickets</h3>
+                        ${state.basket.map(item => `
+                            <div style="border: 1px solid #ddd; padding: 10px; margin: 10px 0; border-radius: 4px;">
+                                <strong>${item.name}</strong> - Seat ${Math.floor(Math.random()*20)+1}<br>
+                                <span style="font-size: 12px;">Print-At-Home (PDF)</span>
+                            </div>
+                        `).join('')}
+                        <div class="summary-row"><span>Sub-total</span><span>₱${subtotal.toLocaleString()}</span></div>
+                        <div class="summary-row"><span>Booking Fee</span><span>₱${bookingFee.toLocaleString()}</span></div>
+                        <div class="summary-total summary-row"><span>TOTAL</span><span>₱${total.toLocaleString()}</span></div>
+                        <button class="btn-start" style="width: 100%; background: var(--btn-green);" onclick="transitionToStep(3)">Go to checkout</button>
+                        <button class="btn-start" style="width: 100%; background: white; color: black; border: 1px solid #ddd; margin-top: 10px;" onclick="location.reload()">Cancel</button>
+                    </div>
+                `;
+            } else if (state.currentStep === 3) {
+                const subtotal = state.basket.reduce((sum, item) => sum + item.price, 0);
+                primary.innerHTML = `
+                    <h2>Payment Details</h2>
+                    <div class="form-card">
+                        <div class="form-card-title">🛡️ Refundable Ticket</div>
+                        <p style="font-size: 13px; margin-bottom: 10px;">Upgrade your booking for just ₱1,500 and receive a 100% refund if you cannot attend.</p>
+                        <label><input type="radio" name="refund" checked> Refundable Ticket</label><br>
+                        <label><input type="radio" name="refund"> Non-Refundable Ticket</label>
+                    </div>
+                    <div class="form-card">
+                        <div class="form-card-title">Address</div>
+                        <div class="grid-2">
+                            <input type="text" placeholder="First Name" value="John">
+                            <input type="text" placeholder="Last Name" value="Doe">
+                            <input type="text" placeholder="Mobile Number" value="09171234567">
+                            <input type="text" placeholder="Address Line 1" value="123 Street Name">
+                            <input type="text" placeholder="City" value="Manila">
+                            <input type="text" placeholder="Postcode" value="1000">
+                        </div>
+                    </div>
+                    <button class="btn-start" style="width: 100%; background: var(--btn-green);" onclick="transitionToStep(4)">Go To Payment</button>
+                `;
+                side.innerHTML = `
+                    <div class="order-summary">
+                        <h3>Your Basket</h3>
+                        <p>${state.basket.length} items</p>
+                        <div class="summary-total summary-row"><span>TOTAL</span><span>₱${(subtotal + 550*state.basket.length).toLocaleString()}</span></div>
+                    </div>
+                `;
+            } else if (state.currentStep === 4) {
+                const total = state.basket.reduce((sum, item) => sum + item.price, 0) + (550 * state.basket.length);
+                primary.innerHTML = `
+                    <h2>Select your payment method</h2>
+                    <div class="payment-method-box active">
+                        <strong>Credit or debit card</strong>
+                        <div style="margin-top: 20px;">
+                            <input type="text" placeholder="Card number" style="width: 100%; padding: 10px; margin-bottom: 10px;" value="4242 4242 4242 4242">
+                            <div class="grid-2">
+                                <input type="text" placeholder="Expiry (MM/YY)" value="12/28">
+                                <input type="text" placeholder="CVC" value="123">
+                            </div>
+                            <input type="text" placeholder="Name on card" style="width: 100%; padding: 10px; margin-top: 10px;" value="JOHN DOE">
+                        </div>
+                    </div>
+                    <button class="btn-start" style="width: 100%; background: var(--btn-green);" onclick="processPayment()">Pay ₱${total.toLocaleString()}</button>
+                `;
+                side.innerHTML = ``;
+                // Center the content for payment
+                document.getElementById('simulation-container').style.gridTemplateColumns = "1fr";
+            }
+        }
+
+        function addToBasket(tierKey) {
+            const tier = state.tickets[tierKey];
+            if (tier.available > 0) {
+                tier.available--;
+                state.basket.push({...tier});
+                transitionToStep(2);
+            }
+        }
+
+        function selectTier(tierKey) {
+            // Highlights or scrolls to tier in side panel
+            const buttons = document.querySelectorAll('.btn-select');
+            // For simplicity, just add to basket
+            addToBasket(tierKey);
+        }
+
+        async function processPayment() {
+            showLoading();
+            let delay = 3000;
+            if (state.config.wifi === 'fast') delay = 1000;
+            if (state.config.wifi === 'slow') delay = 8000;
+            if (state.config.wifi === 'congested') delay = 15000;
+
+            await new Promise(r => setTimeout(r, delay));
+            
+            if (state.config.wifi === 'congested' && Math.random() < 0.2) {
+                hideLoading();
+                showFailure();
+            } else {
+                hideLoading();
+                document.getElementById('simulation-container').classList.add('hidden');
+                document.getElementById('main-header').classList.add('hidden');
+                document.getElementById('time-limit-footer').classList.add('hidden');
+                document.getElementById('step-5').classList.remove('hidden');
+                document.getElementById('success-view').classList.remove('hidden');
+                document.getElementById('failure-view').classList.add('hidden');
+            }
+        }
+
+        // Initialize header clock
+        setInterval(() => {
+            let now = new Date();
+            document.getElementById('header-clock').innerText = now.getHours().toString().padStart(2, '0') + ":" + now.getMinutes().toString().padStart(2, '0');
+        }, 1000);
+    </script>
+</body>
+</html>
